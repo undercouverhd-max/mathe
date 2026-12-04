@@ -1,0 +1,114 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Mathe Ecke</title>
+<style>
+/* Layout: Kopf, Mathe-Werkzeuge im Raster, Spielebereich darunter; alles auf Karten über frei wählbarem Karopapier */
+:root{--bg1:#dce8f5;--bg2:#cfe6dc;--card:#ffffff;--ink:#17233a;--soft:#55627a;--line:#cbd5e6;--accent:#2f55d4;--on:#ffffff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#172033;--ink:#e8edf8;--soft:#a3afc7;--line:#33405c;--accent:#8aa6ff;--on:#0d1426;color-scheme:dark}}
+:root[data-theme="dark"]{--card:#172033;--ink:#e8edf8;--soft:#a3afc7;--line:#33405c;--accent:#8aa6ff;--on:#0d1426;color-scheme:dark}
+body{background:linear-gradient(160deg,var(--bg1),var(--bg2)) fixed;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;min-height:100vh}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background-image:linear-gradient(#7f8ba033 1px,transparent 1px),linear-gradient(90deg,#7f8ba033 1px,transparent 1px);background-size:24px 24px}
+main{max-width:900px;margin:auto;padding-block:24px;padding-left:16px;padding-right:16px;display:grid;gap:16px}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;margin:0 0 8px;line-height:1.2}
+h1{font-size:2rem}p{margin:0 0 8px;color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;padding:8px 12px;background:var(--card)}
+button{cursor:pointer}button.main{background:var(--accent);color:var(--on);border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=number],input[type=password]{width:8.5em}
+input[type=color]{padding:2px;width:48px;height:40px}
+.big{font:700 1.6rem "Space Grotesk",monospace;font-variant-numeric:tabular-nums;color:var(--ink)}
+canvas{display:block;width:100%;max-width:400px;margin:8px auto;background:#101828;border-radius:6px;touch-action:none}
+.board{display:grid;gap:5px;max-width:360px;margin:8px auto}
+.board button{aspect-ratio:1;padding:0;font-weight:700;font-size:1.2rem;min-width:0}
+.board button.open{background:var(--line)}
+.pad{display:grid;grid-template-columns:repeat(3,60px);gap:6px;justify-content:center}
+#react{width:100%;height:180px;font-size:1.2rem}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap">
+<main>
+<header class="card"><h1>Mathe Ecke</h1><p>Kopfrechnen üben, Prozente ausrechnen und in der Pause im Spielebereich zocken.</p>
+<div class="row"><label>Hintergrund oben <input type="color" id="c1"></label><label>unten <input type="color" id="c2"></label><button id="reset">Farben zurücksetzen</button></div></header>
+
+<div class="grid">
+<section class="card"><h2>Kopfrechnen</h2><div class="big" id="q"></div>
+<div class="row"><input type="number" id="ans" aria-label="Antwort"><button type="button" class="main" id="check">Prüfen</button></div><p id="qr">Punkte: 0</p></section>
+<section class="card"><h2>Prozentrechner</h2><div class="row"><input type="number" id="pp" value="15" aria-label="Prozent"> % von <input type="number" id="pv" value="80" aria-label="Grundwert"></div><div class="big" id="pr"></div></section>
+<section class="card"><h2>Formeln</h2><p>Kreisfläche: A = π · r²<br>Pythagoras: a² + b² = c²<br>Dreieck: A = g · h / 2<br>Zylinder: V = π · r² · h</p></section>
+</div>
+
+<section class="card" id="lock"><h2>Spielebereich</h2><p>Gib den Code ein, um die Spiele zu öffnen.</p>
+<div class="row"><input type="password" id="code" aria-label="Code" placeholder="Code" autocomplete="off"><button type="button" class="main" id="go">Spiele öffnen</button></div><p id="lr" role="status"></p></section>
+
+<section class="card" id="games" hidden><div class="row"><h2 style="margin:0;flex:1">Spiele</h2><button id="close">Bereich schliessen</button></div>
+<div class="row" id="menu" style="margin-block:12px"></div><h3 id="gt"></h3><p id="gh"></p><p class="big" id="gs"></p><div id="stage"></div><div class="row" style="justify-content:center"><button id="again" class="main">Neu starten</button></div></section>
+</main>
+<script>
+const CODE="3141"; // hier deinen eigenen Code eintragen
+const $=id=>document.getElementById(id), rnd=n=>Math.floor(Math.random()*n);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+// Farben
+const def={c1:"#dce8f5",c2:"#cfe6dc"};
+function color(id,v){$(id).value=v;document.documentElement.style.setProperty(id=="c1"?"--bg1":"--bg2",v)}
+for(const id in def){color(id,store.get(id)||def[id]);$(id).oninput=e=>{color(id,e.target.value);store.set(id,e.target.value)}}
+$("reset").onclick=()=>{for(const id in def){color(id,def[id]);store.del(id)}};
+// Mathe
+let sol,pts=0;
+function task(){let a=rnd(12)+1,b=rnd(12)+1,o=["+","−","·"][rnd(3)];if(o=="−"&&b>a)[a,b]=[b,a];sol=o=="+"?a+b:o=="−"?a-b:a*b;$("q").textContent=`${a} ${o} ${b} = ?`;$("ans").value=""}
+const check=()=>{if($("ans").value==="")return;const ok=+$("ans").value===sol;if(ok)pts++;$("qr").textContent=(ok?"Richtig! ":"Falsch, richtig war "+sol+". ")+"Punkte: "+pts;task()};
+$("check").onclick=check;$("ans").onkeydown=e=>{if(e.key=="Enter")check()};
+const pct=()=>$("pr").textContent="= "+(Math.round($("pp").value*$("pv").value)/100);
+$("pp").oninput=$("pv").oninput=pct;task();pct();
+// Hilfen für Spiele
+let stop=()=>{},current;
+const score=t=>$("gs").textContent=t;
+function el(tag,text,parent=$("stage")){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function board(cols){const d=el("div","");d.className="board";d.style.gridTemplateColumns=`repeat(${cols},1fr)`;return d}
+function canvas(){const c=el("canvas","");c.width=c.height=400;return[c,c.getContext("2d")]}
+function keys(fn){const h=e=>{if(e.target.tagName=="INPUT")return;const d={ArrowUp:"u",ArrowDown:"d",ArrowLeft:"l",ArrowRight:"r"}[e.key];if(d){e.preventDefault();fn(d)}};addEventListener("keydown",h);return()=>removeEventListener("keydown",h)}
+function pad(fn){const p=el("div","");p.className="pad";["","u","","l","d","r"].forEach(d=>{const b=el(d?"button":"span",{u:"↑",d:"↓",l:"←",r:"→"}[d]||"",p);if(d)b.onclick=()=>fn(d)})}
+function pointerX(c,fn){c.onpointermove=c.onpointerdown=e=>{const r=c.getBoundingClientRect();fn((e.clientX-r.left)*400/r.width)}}
+const GAMES={
+"Snake":["Pfeiltasten oder Knöpfe. Friss die roten Punkte.",()=>{const[,x]=canvas();let s=[[10,10]],v=[1,0],nv=v,f=[15,10],n=0,t;
+ const turn=d=>{const m={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]}[d];if(m[0]!=-v[0]||m[1]!=-v[1])nv=m};const off=keys(turn);pad(turn);
+ function draw(){x.clearRect(0,0,400,400);x.fillStyle="#f87171";x.fillRect(f[0]*20+2,f[1]*20+2,16,16);x.fillStyle="#4ade80";s.forEach(p=>x.fillRect(p[0]*20+1,p[1]*20+1,18,18))}
+ score("Punkte: 0");draw();t=setInterval(()=>{v=nv;const h=[s[0][0]+v[0],s[0][1]+v[1]];if(h.some(a=>a<0||a>19)||s.some(p=>p+""==h+"")){clearInterval(t);score("Vorbei! Punkte: "+n);return}s.unshift(h);if(h+""==f+""){score("Punkte: "+ ++n);do f=[rnd(20),rnd(20)];while(s.some(p=>p+""==f+""))}else s.pop();draw()},140);
+ return()=>{clearInterval(t);off()}}],
+"2048":["Schiebe gleiche Zahlen zusammen.",()=>{const b=board(4),c=[...Array(16)].map(()=>el("button","",b));let g=Array(16).fill(0),n=0;
+ const add=()=>{const e=g.map((v,i)=>v?-1:i).filter(i=>i>=0);if(e.length)g[e[rnd(e.length)]]=Math.random()<.9?2:4};
+ const show=()=>{g.forEach((v,i)=>c[i].textContent=v||"");score("Punkte: "+n)};
+ const move=d=>{const old=g+"";for(let k=0;k<4;k++){const ix=[0,1,2,3].map(j=>d=="l"?k*4+j:d=="r"?k*4+3-j:d=="u"?j*4+k:(3-j)*4+k);const a=ix.map(i=>g[i]).filter(Boolean),o=[];for(let j=0;j<a.length;j++){if(a[j]==a[j+1]){o.push(a[j]*2);n+=a[j]*2;j++}else o.push(a[j])}ix.forEach((i,j)=>g[i]=o[j]||0)}if(g+""!=old)add();show();if(!g.some((v,i)=>!v||(i%4<3&&v==g[i+1])||v==g[i+4]))score("Vorbei! Punkte: "+n)};
+ add();add();show();pad(move);return keys(move)}],
+"Paddle":["Bewege den Schläger mit Maus oder Finger. Halte den Ball im Spiel.",()=>{const[c,x]=canvas();let p=200,bx=200,by=50,vx=3,vy=4,n=0,id;pointerX(c,v=>p=v);score("Treffer: 0");
+ (function f(){bx+=vx;by+=vy;if(bx<8||bx>392)vx=-vx;if(by<8)vy=Math.abs(vy);if(vy>0&&by>372&&by<385&&Math.abs(bx-p)<48){vy=-vy*1.04;vx=(bx-p)/8;score("Treffer: "+ ++n)}x.clearRect(0,0,400,400);x.fillStyle="#fff";x.fillRect(p-40,380,80,10);x.beginPath();x.arc(bx,by,8,0,7);x.fill();if(by>410){score("Vorbei! Treffer: "+n);return}id=requestAnimationFrame(f)})();
+ return()=>cancelAnimationFrame(id)}],
+"Steinbrecher":["Räume alle Steine ab. Steuern mit Maus oder Finger.",()=>{const[c,x]=canvas();let p=200,bx=200,by=300,vx=3,vy=-4,n=0,id,s=[];for(let r=0;r<5;r++)for(let k=0;k<8;k++)s.push([k*50+2,r*22+30]);pointerX(c,v=>p=v);score("Steine: 0 / 40");
+ (function f(){bx+=vx;by+=vy;if(bx<7||bx>393)vx=-vx;if(by<7)vy=Math.abs(vy);if(vy>0&&by>373&&by<386&&Math.abs(bx-p)<47){vy=-vy;vx=(bx-p)/9}const i=s.findIndex(b=>bx>b[0]-5&&bx<b[0]+51&&by>b[1]-5&&by<b[1]+23);if(i>=0){s.splice(i,1);vy=-vy;score("Steine: "+ ++n+" / 40")}x.clearRect(0,0,400,400);s.forEach(b=>{x.fillStyle=`hsl(${b[1]*3} 80% 60%)`;x.fillRect(b[0],b[1],46,18)});x.fillStyle="#fff";x.fillRect(p-40,380,80,10);x.beginPath();x.arc(bx,by,7,0,7);x.fill();if(!s.length)return score("Gewonnen!");if(by>410)return score("Vorbei! Steine: "+n);id=requestAnimationFrame(f)})();
+ return()=>cancelAnimationFrame(id)}],
+"Minenfeld":["Decke alle Felder ohne Mine auf. Flaggen: Rechtsklick oder Flaggen-Knopf.",()=>{const b=board(8),m=new Set;let open=0,done=false,flag=false,first=true;
+ const near=i=>{const r=[];for(let a=-1;a<2;a++)for(let k=-1;k<2;k++){const y=(i>>3)+a,z=i%8+k;if(y>=0&&y<8&&z>=0&&z<8&&(a||k))r.push(y*8+z)}return r};
+ const c=[...Array(64)].map((_,i)=>{const e=el("button","",b);e.onclick=()=>flag?mark(i):dig(i);e.oncontextmenu=v=>{v.preventDefault();mark(i)};return e});
+ function mark(i){if(!done&&!c[i].className)c[i].textContent=c[i].textContent?"":"⚑"}
+ function dig(i){if(done||c[i].className||c[i].textContent=="⚑")return;if(first){first=false;while(m.size<10){const k=rnd(64);if(k!=i)m.add(k)}}if(m.has(i)){done=true;m.forEach(k=>c[k].textContent="💣");return score("Boom! Neu starten?")}c[i].className="open";open++;const n=near(i).filter(k=>m.has(k)).length;c[i].textContent=n||"";if(!n)near(i).forEach(dig);if(open==54){done=true;score("Gewonnen!")}}
+ const t=el("button","Flaggen-Modus: aus");t.onclick=()=>{flag=!flag;t.textContent="Flaggen-Modus: "+(flag?"an":"aus")};score("10 Minen")}],
+"Memory":["Finde alle Paare.",()=>{const b=board(4),s="π√∑∞÷×%Δ".split(""),d=[...s,...s];for(let i=15;i>0;i--){const j=rnd(i+1);[d[i],d[j]]=[d[j],d[i]]}let a=null,lock=false,z=0,f=0,t;score("Züge: 0");
+ d.forEach(v=>{const e=el("button","",b);e.onclick=()=>{if(lock||e.textContent)return;e.textContent=v;if(!a){a=e;return}score("Züge: "+ ++z);if(a.textContent==v){a=null;if(++f==8)score("Geschafft in "+z+" Zügen!")}else{lock=true;t=setTimeout(()=>{a.textContent=e.textContent="";a=null;lock=false},700)}}});
+ return()=>clearTimeout(t)}],
+"Tic-Tac-Toe":["Du bist X, der Computer ist O.",()=>{const b=board(3),g=Array(9).fill("");let done=false;const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+ const find=p=>{for(const l of L){if(l.filter(i=>g[i]==p).length==2){const e=l.find(i=>!g[i]);if(e!==undefined)return e}}};
+ const set=(i,p)=>{g[i]=p;c[i].textContent=p;if(L.some(l=>l.every(k=>g[k]==p))){done=true;score(p=="X"?"Du gewinnst!":"Der Computer gewinnt.")}else if(g.every(Boolean)){done=true;score("Unentschieden.")}};
+ const c=g.map((_,i)=>{const e=el("button","",b);e.onclick=()=>{if(done||g[i])return;set(i,"X");if(done)return;const free=g.map((v,k)=>v?-1:k).filter(k=>k>=0);set(find("O")??find("X")??(g[4]?free[rnd(free.length)]:4),"O")};return e});score("Du beginnst.")}],
+"Reaktion":["Klicke, sobald das Feld grün wird.",()=>{const e=el("button","Zum Starten klicken");e.id="react";let t,s=0,w=false;
+ e.onclick=()=>{if(w){clearTimeout(t);w=false;e.textContent="Zu früh! Nochmal klicken"}else if(s){score(Math.round(performance.now()-s)+" ms");s=0;e.style.background="";e.textContent="Nochmal klicken"}else{w=true;e.textContent="Warten…";t=setTimeout(()=>{w=false;s=performance.now();e.style.background="#22c55e";e.textContent="JETZT!"},1500+rnd(3000))}};score("")
+ ;return()=>clearTimeout(t)}]
+};
+function play(name){stop();current=name;$("stage").textContent="";$("gt").textContent=name;$("gh").textContent=GAMES[name][0];stop=GAMES[name][1]()||(()=>{});[...$("menu").children].forEach(b=>b.className=b.textContent==name?"main":"")}
+for(const n in GAMES)el("button",n,$("menu")).onclick=()=>play(n);
+$("again").onclick=()=>play(current);
+const unlock=()=>{if($("code").value.trim()!==CODE){$("lr").textContent="Der Code stimmt nicht. Versuch es nochmal.";return}$("lr").textContent="";$("code").value="";$("lock").hidden=true;$("games").hidden=false;play("Snake");$("games").scrollIntoView()};
+$("go").onclick=unlock;$("code").onkeydown=e=>{if(e.key=="Enter")unlock()};
+$("close").onclick=()=>{stop();stop=()=>{};$("stage").textContent="";$("games").hidden=true;$("lock").hidden=false};
+</script>
+
+</body></html>
